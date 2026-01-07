@@ -1,0 +1,123 @@
+# InsurTech Text Mining Project Configuration
+
+# Data Collection Settings
+scraping:
+  target_companies:
+    tech_driven:
+      - Lemonade
+      - Root
+      - Metromile
+    traditional_hybrid:
+      - Progressive
+      - Geico
+      - State Farm
+      - Allstate
+  
+  sources:
+    - trustpilot
+    - policygenius
+    - consumeraffairs
+    - reddit
+  
+  keywords:
+    claim_related:
+      - claim
+      - settlement
+      - payout
+      - adjuster
+      - denial
+      - approved
+      - filed
+      - reimbursement
+      - dispute
+    
+    tech_related:
+      - AI
+      - app
+      - automated
+      - algorithm
+      - instant
+      - digital
+      - online
+      - photo claim
+      - artificial intelligence
+  
+  # Rate limiting
+  delay_between_requests: 2  # seconds
+  max_retries: 3
+  timeout: 30
+
+# Data Storage
+storage:
+  raw_data_path: data/raw
+  processed_data_path: data/processed
+  labeled_data_path: data/labeled
+  
+  fields:
+    - review_id
+    - company
+    - user_id_hash
+    - rating
+    - date
+    - review_text
+    - tech_mentioned
+    - claim_related
+    - source
+
+# Text Processing
+preprocessing:
+  min_review_length: 20  # minimum characters
+  max_review_length: 5000  # maximum characters
+  remove_duplicates: true
+  duplicate_threshold: 0.95  # similarity threshold
+  language: en
+  
+  stopwords:
+    additional:
+      - insurance
+      - company
+      - policy
+
+# Analysis Settings
+analysis:
+  sentiment:
+    method: vader  # vader, textblob, or transformer
+    aspect_categories:
+      - speed
+      - transparency
+      - satisfaction
+      - trust
+  
+  topic_modeling:
+    method: lda
+    num_topics: 8
+    passes: 10
+    iterations: 100
+  
+  risk_perception:
+    weights:
+      uncertainty: 0.3
+      negative_intensity: 0.3
+      time_cost: 0.2
+      transparency: 0.2
+
+# Visualization
+visualization:
+  style: seaborn
+  color_palette: Set2
+  figure_dpi: 300
+  save_format: png
+
+# Output
+output:
+  figures_path: output/figures
+  tables_path: output/tables
+  report_path: output/report
+  
+  report_sections:
+    - background
+    - methodology
+    - findings
+    - discussion
+    - limitations
+
