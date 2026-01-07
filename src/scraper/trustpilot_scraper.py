@@ -17,7 +17,12 @@ class TrustpilotScraper(BaseScraper):
         super().__init__(config)
         self.session = requests.Session()
         self.session.headers.update({
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.5',
+            'Accept-Encoding': 'gzip, deflate, br',
+            'Connection': 'keep-alive',
+            'Upgrade-Insecure-Requests': '1'
         })
     
     def get_company_url(self, company: str) -> str:
@@ -72,7 +77,36 @@ class TrustpilotScraper(BaseScraper):
                 response.raise_for_status()
                 
                 soup = BeautifulSoup(response.content, 'html.parser')
-                review_cards = soup.find_all('article', {'class': re.compile('review')})
+                
+                # Try multiple selector strategies for Trustpilot's current structure
+                review_cards = []
+                
+                # Strategy 1: Look for article elements with review-related classes
+                review_cards = soup.find_all('article', {'class': re.compile('review', re.I)})
+                
+                # Strategy 2: Look for div elements with data-review-id attribute
+                if not review_cards:
+                    review_cards = soup.find_all('div', {'data-review-id': True})
+                
+                # Strategy 3: Look for section elements with review classes
+                if not review_cards:
+                    review_cards = soup.find_all('section', {'class': re.compile('review', re.I)})
+                
+                # Strategy 4: Look for any element with review in class name
+                if not review_cards:
+                    review_cards = soup.find_all(attrs={'class': re.compile('review', re.I)})
+                    # Filter to parent containers (avoid nested elements)
+                    review_cards = [card for card in review_cards if card.name in ['article', 'div', 'section']]
+                
+                # Debug: Save HTML snapshot for first page if no reviews found
+                if not review_cards and page == 1:
+                    debug_path = 'debug_trustpilot_page1.html'
+                    with open(debug_path, 'w', encoding='utf-8') as f:
+                        f.write(soup.prettify())
+                    print(f"  DEBUG: No reviews found. Saved HTML to {debug_path} for inspection")
+                    print(f"  DEBUG: Page URL: {page_url}")
+                    print(f"  DEBUG: Response status: {response.status_code}")
+                    print(f"  DEBUG: Response length: {len(response.content)} bytes")
                 
                 if not review_cards:
                     print(f"  No more reviews found on page {page}")
@@ -114,41 +148,125 @@ class TrustpilotScraper(BaseScraper):
             ReviewData object or None if parsing fails
         """
         try:
-            # Extract rating (1-5 stars)
-            rating_elem = card.find('div', {'class': re.compile('star-rating')})
-            rating_text = rating_elem.get('data-rating') if rating_elem else None
+            # Extract rating (1-5 stars) - try multiple strategies
+            rating = 3.0
+            rating_text = None
+            
+            # Strategy 1: data-rating attribute
+            rating_elem = card.find(attrs={'data-rating': True})
+            if rating_elem:
+                rating_text = rating_elem.get('data-rating')
+            
+            # Strategy 2: star-rating class with data-rating
             if not rating_text:
-                rating_img = card.find('img', {'alt': re.compile('Rated')})
+                rating_elem = card.find('div', {'class': re.compile('star', re.I)})
+                if rating_elem:
+                    rating_text = rating_elem.get('data-rating') or rating_elem.get('data-service-review-rating')
+            
+            # Strategy 3: Look for img with alt text containing rating
+            if not rating_text:
+                rating_img = card.find('img', {'alt': re.compile(r'rated|star', re.I)})
                 if rating_img:
-                    rating_match = re.search(r'Rated (\d+)', rating_img.get('alt', ''))
-                    rating_text = rating_match.group(1) if rating_match else None
+                    alt_text = rating_img.get('alt', '')
+                    rating_match = re.search(r'(\d+)', alt_text)
+                    if rating_match:
+                        rating_text = rating_match.group(1)
             
-            rating = float(rating_text) if rating_text else 3.0
+            # Strategy 4: Look for aria-label with rating
+            if not rating_text:
+                rating_elem = card.find(attrs={'aria-label': re.compile(r'(\d+)\s*star', re.I)})
+                if rating_elem:
+                    aria_label = rating_elem.get('aria-label', '')
+                    rating_match = re.search(r'(\d+)', aria_label)
+                    if rating_match:
+                        rating_text = rating_match.group(1)
             
-            # Extract review text
-            text_elem = card.find('p', {'class': re.compile('review-content')})
+            if rating_text:
+                try:
+                    rating = float(rating_text)
+                    # Ensure rating is between 1 and 5
+                    rating = max(1.0, min(5.0, rating))
+                except (ValueError, TypeError):
+                    rating = 3.0
+            
+            # Extract review text - try multiple strategies
+            review_text = ""
+            
+            # Strategy 1: review-content class
+            text_elem = card.find('p', {'class': re.compile('review.*content|content.*review', re.I)})
             if not text_elem:
-                text_elem = card.find('div', {'class': re.compile('review-content')})
+                text_elem = card.find('div', {'class': re.compile('review.*content|content.*review', re.I)})
             
-            review_text = text_elem.get_text(strip=True) if text_elem else ""
+            # Strategy 2: reviewText class
+            if not text_elem:
+                text_elem = card.find(attrs={'class': re.compile('reviewText', re.I)})
+            
+            # Strategy 3: Look for paragraph or div with review text
+            if not text_elem:
+                # Try to find the main text content
+                text_elem = card.find('p', string=re.compile(r'.{20,}'))  # At least 20 chars
+                if not text_elem:
+                    text_elem = card.find('div', string=re.compile(r'.{20,}'))
+            
+            # Strategy 4: Get all text and filter
+            if not text_elem:
+                all_text = card.get_text(separator=' ', strip=True)
+                # Try to extract meaningful text (longest paragraph-like segment)
+                sentences = re.split(r'[.!?]\s+', all_text)
+                if sentences:
+                    # Get the longest sentence that's likely the review
+                    review_text = max(sentences, key=len) if sentences else ""
+                else:
+                    review_text = all_text[:500]  # Limit to first 500 chars
+            else:
+                review_text = text_elem.get_text(separator=' ', strip=True)
+            
+            # Clean up review text
+            review_text = re.sub(r'\s+', ' ', review_text).strip()
             
             if not review_text or len(review_text) < 20:
                 return None
             
-            # Extract date
+            # Extract date - try multiple strategies
+            date_str = datetime.now().strftime('%Y-%m-%d')
+            
+            # Strategy 1: time element with datetime
             date_elem = card.find('time')
-            date_str = date_elem.get('datetime', '') if date_elem else ''
-            if date_str:
-                date_str = date_str.split('T')[0]  # Get YYYY-MM-DD part
-            else:
-                date_str = datetime.now().strftime('%Y-%m-%d')
+            if date_elem:
+                date_str = date_elem.get('datetime', '')
+                if date_str:
+                    date_str = date_str.split('T')[0]  # Get YYYY-MM-DD part
+            
+            # Strategy 2: Look for date in data attributes
+            if not date_str or date_str == datetime.now().strftime('%Y-%m-%d'):
+                date_elem = card.find(attrs={'data-review-date': True})
+                if date_elem:
+                    date_str = date_elem.get('data-review-date', '')
+                    if date_str:
+                        date_str = date_str.split('T')[0]
+            
+            # Strategy 3: Look for date text and parse
+            if not date_str or date_str == datetime.now().strftime('%Y-%m-%d'):
+                date_text_elem = card.find(string=re.compile(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}'))
+                if date_text_elem:
+                    date_match = re.search(r'(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})', str(date_text_elem))
+                    if date_match:
+                        # Try to parse the date (optional: requires python-dateutil)
+                        try:
+                            from dateutil import parser
+                            date_str = parser.parse(date_text_elem, fuzzy=True).strftime('%Y-%m-%d')
+                        except (ImportError, ValueError, TypeError):
+                            pass
             
             # Extract user ID (optional, will be hashed)
-            user_elem = card.find('a', {'href': re.compile('/users/')})
             user_id = None
+            user_elem = card.find('a', {'href': re.compile('/users/')})
+            if not user_elem:
+                user_elem = card.find('a', {'href': re.compile('/profile/')})
+            
             if user_elem:
                 user_link = user_elem.get('href', '')
-                user_match = re.search(r'/users/([^/]+)', user_link)
+                user_match = re.search(r'/(?:users|profile)/([^/]+)', user_link)
                 if user_match:
                     user_id = user_match.group(1)
             
@@ -170,7 +288,7 @@ class TrustpilotScraper(BaseScraper):
             return review
             
         except Exception as e:
-            print(f"    Error parsing review: {e}")
+            print(f"    Error parsing review {idx} on page {page}: {e}")
             return None
 
 
