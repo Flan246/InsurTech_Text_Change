@@ -78,29 +78,58 @@ python -m nltk.downloader punkt stopwords wordnet averaged_perceptron_tagger
 ### 1. Data Collection
 
 ```bash
-python src/scraper/run_scrapers.py --config config.yaml
+# Run all scrapers
+python -m src.scraper.run_scrapers --max-per-company 200
+
+# Or use targeted collection for tech companies
+python -m src.scraper.targeted_collection
+
+# Or supplement specific companies
+python -m src.scraper.supplement_tech_companies
 ```
 
-### 2. Data Preprocessing
+**Data will be saved to**: `data/raw/insurance_reviews_*.csv`
+
+### 2. Complete Analysis (Recommended - All-in-one pipeline)
+
+**Use the integrated analysis script** which runs all steps automatically:
 
 ```bash
-python src/preprocessing/preprocess.py --input data/raw --output data/processed
+# Run complete analysis pipeline (recommended)
+python run_analysis.py --data "data/raw/*.csv"
 ```
 
-### 3. Analysis
+This single command will execute:
+1. ✅ Load and combine all raw data files
+2. ✅ Text preprocessing and cleaning
+3. ✅ AI/Manual classification
+4. ✅ Feature extraction (speed, transparency, satisfaction, trust)
+5. ✅ Sentiment analysis (VADER + aspect-based)
+6. ✅ Topic modeling (LDA)
+7. ✅ Comparative analysis (statistical tests, effect sizes)
+8. ✅ Generate all visualizations
 
-Run Jupyter notebooks in order:
-- `notebooks/01_data_exploration.ipynb`
-- `notebooks/02_preprocessing.ipynb`
-- `notebooks/03_sentiment_analysis.ipynb`
-- `notebooks/04_topic_modeling.ipynb`
-- `notebooks/05_comparative_analysis.ipynb`
+**Outputs**:
+- `data/processed/full_analysis_results.csv` - Complete processed data
+- `output/tables/comparison_results.csv` - Statistical comparison results
+- `output/tables/correlation_matrix.csv` - Correlation analysis
+- `output/figures/` - All visualization charts (8-10 figures)
+
+### 3. Alternative: Step-by-step with Jupyter Notebooks
+
+If you prefer interactive analysis, use the notebooks in order:
+- `notebooks/01_data_exploration.ipynb` - Explore raw data
+- `notebooks/02_preprocessing.ipynb` - Text cleaning and classification
+- `notebooks/03_sentiment_analysis.ipynb` - Sentiment analysis
+- `notebooks/04_topic_modeling.ipynb` - Topic modeling
+- `notebooks/05_comparative_analysis.ipynb` - Statistical comparison
 
 ### 4. Generate Report
 
-```bash
-python src/visualization/report_generator.py --output output/report
-```
+After running analysis, fill in the report template:
+- `output/report/REPORT_TEMPLATE.md` - Academic report template
+
+**Note**: The template includes sections for methodology, results, and discussion. Copy relevant findings from the analysis output.
 
 ## Methodology
 
@@ -129,12 +158,6 @@ python src/visualization/report_generator.py --output output/report
 4. 8-10 publication-quality visualizations
 5. 15+ page academic report
 
-## Timeline
-
-- **Week 1**: Environment setup, scraper development, data collection
-- **Week 2**: Data preprocessing, exploratory analysis
-- **Week 3**: Sentiment analysis, topic modeling, comparative analysis
-- **Week 4**: Visualization, report writing
 
 ## Ethical Considerations
 

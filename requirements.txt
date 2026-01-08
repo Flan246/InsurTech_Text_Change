@@ -30,6 +30,7 @@ matplotlib==3.8.2
 seaborn==0.13.0
 wordcloud==1.9.3
 plotly==5.18.0
+kaleido>=0.2.1
 pillow>=8.0
 contourpy>=1.0.1
 cycler>=0.10
@@ -41,6 +42,7 @@ pyparsing>=2.3.1
 pyyaml==6.0.1
 python-dotenv==1.0.0
 tqdm==4.66.1
+python-docx==1.1.0
 
 # Jupyter
 jupyter==1.0.0

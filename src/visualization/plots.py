@@ -284,10 +284,17 @@ class Visualizer:
         fig.write_html(str(save_path))
         print(f"✓ Saved: {save_path}")
         
-        # Also save as static image
-        save_path_png = self.output_dir / f"{save_name}.{self.format}"
-        fig.write_image(str(save_path_png), width=800, height=600)
-        print(f"✓ Saved: {save_path_png}")
+        # Also save as static image (if kaleido is available)
+        try:
+            save_path_png = self.output_dir / f"{save_name}.{self.format}"
+            fig.write_image(str(save_path_png), width=800, height=600)
+            print(f"✓ Saved: {save_path_png}")
+        except ValueError as e:
+            if 'kaleido' in str(e).lower():
+                print(f"  ⚠ Warning: PNG export skipped (kaleido not installed). HTML saved: {save_path}")
+                print(f"  💡 Install with: pip install kaleido")
+            else:
+                raise
         
         return fig
     
