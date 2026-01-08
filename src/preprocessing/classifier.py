@@ -14,20 +14,30 @@ import re
 class ClaimClassifier:
     """Classify reviews as AI-related or Manual-related claims"""
     
-    # Keywords for rule-based classification
+    # Keywords for rule-based classification (Enhanced for better AI detection)
     AI_KEYWORDS = [
         r'\bai\b', r'\bapp\b', r'automated', r'algorithm', r'instant',
         r'digital', r'online', r'photo claim', r'artificial intelligence',
         r'machine learning', r'\bbot\b', r'automatic', r'real.?time',
         r'self.?service', r'upload photo', r'mobile app', r'scan',
-        r'minutes', r'immediately', r'quick', r'fast process'
+        r'minutes', r'immediately', r'quick', r'fast process',
+        # Enhanced AI keywords
+        r'chatbot', r'virtual assistant', r'instant approval', r'in seconds',
+        r'photo estimate', r'upload.{0,20}photo', r'snap.{0,10}picture',
+        r'ai.?powered', r'tech.?enabled', r'digital.?claim',
+        r'no.?adjuster', r'without.{0,10}human', r'fully.?automated',
+        r'within minutes', r'same.?day', r'instantly', r'no.?wait'
     ]
     
     MANUAL_KEYWORDS = [
         r'adjuster', r'inspector', r'human', r'person', r'agent',
         r'representative', r'manual', r'slow', r'wait', r'weeks',
         r'months', r'call', r'phone', r'paperwork', r'forms',
-        r'traditional', r'old.?fashioned', r'lengthy', r'bureaucratic'
+        r'traditional', r'old.?fashioned', r'lengthy', r'bureaucratic',
+        # Enhanced manual keywords
+        r'physical.?inspection', r'in.?person', r'came.?out', r'sent.?someone',
+        r'waiting.{0,20}adjuster', r'scheduled.{0,20}inspection',
+        r'never.{0,20}call', r'hard.?to.?reach', r'no.?response'
     ]
     
     def __init__(self, config: dict = None):
@@ -44,7 +54,7 @@ class ClaimClassifier:
     
     def classify_rule_based(self, text: str) -> str:
         """
-        Classify text using rule-based approach
+        Classify text using rule-based approach (Enhanced with company heuristics)
         
         Args:
             text: Review text
@@ -60,11 +70,22 @@ class ClaimClassifier:
         manual_matches = sum(1 for pattern in self.MANUAL_KEYWORDS 
                            if re.search(pattern, text_lower))
         
-        # Classify based on stronger signal
-        if ai_matches > manual_matches:
+        # Company-based heuristics (tech companies more likely to use AI)
+        tech_companies = ['lemonade', 'root', 'metromile', 'hippo', 'next insurance']
+        is_tech_company = any(company in text_lower for company in tech_companies)
+        
+        # Adjust classification logic
+        if ai_matches >= 2:  # Strong AI signal (2+ keywords)
+            return 'ai'
+        elif manual_matches >= 2:  # Strong manual signal (2+ keywords)
+            return 'manual'
+        elif ai_matches > manual_matches:
             return 'ai'
         elif manual_matches > ai_matches:
             return 'manual'
+        elif is_tech_company:
+            # If no clear signal but it's a tech company, lean towards AI
+            return 'ai'
         else:
             return 'unknown'
     

@@ -1,0 +1,22 @@
+DATA COLLECTION SUMMARY
+============================================================
+
+Total reviews: 1050
+Date range: 2020-01-25 to 2026-01-07
+
+By source:
+source
+trustpilot    1050
+
+By company:
+company
+Lemonade       200
+Progressive    200
+State Farm     200
+Allstate       200
+Geico          189
+Root            47
+Metromile       14
+
+Claim-related: 1050 (100.0%)
+Tech-mentioned: 1001 (95.3%)

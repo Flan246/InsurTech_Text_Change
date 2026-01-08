@@ -1,4 +1,5 @@
 """Utility functions for web scraping"""
+import os
 import random
 import time
 from typing import List
@@ -24,14 +25,20 @@ def get_random_user_agent() -> str:
 
 def create_selenium_driver(headless: bool = True) -> webdriver.Chrome:
     """
-    Create a Selenium Chrome driver
+    Create a Selenium Chrome driver with improved error handling
     
     Args:
         headless: Whether to run in headless mode
         
     Returns:
         Chrome WebDriver instance
+        
+    Raises:
+        Exception: If driver creation fails
     """
+    import os
+    import platform
+    
     options = Options()
     
     if headless:
@@ -42,6 +49,11 @@ def create_selenium_driver(headless: bool = True) -> webdriver.Chrome:
     options.add_argument('--disable-blink-features=AutomationControlled')
     options.add_argument(f'user-agent={get_random_user_agent()}')
     
+    # Additional options for better compatibility
+    options.add_argument('--disable-gpu')
+    options.add_argument('--window-size=1920,1080')
+    options.add_argument('--disable-extensions')
+    
     # Disable images for faster loading
     prefs = {
         'profile.managed_default_content_settings.images': 2,
@@ -49,10 +61,69 @@ def create_selenium_driver(headless: bool = True) -> webdriver.Chrome:
     }
     options.add_experimental_option('prefs', prefs)
     
-    service = Service(ChromeDriverManager().install())
-    driver = webdriver.Chrome(service=service, options=options)
+    # Try multiple methods to create driver
+    methods = [
+        # Method 1: Use ChromeDriverManager (automatic)
+        lambda: _create_driver_with_manager(options),
+        # Method 2: Use system PATH ChromeDriver
+        lambda: _create_driver_from_path(options),
+        # Method 3: Try without service (if ChromeDriver in PATH)
+        lambda: webdriver.Chrome(options=options),
+    ]
     
-    return driver
+    last_error = None
+    for i, method in enumerate(methods, 1):
+        try:
+            print(f"  Trying method {i}...")
+            driver = method()
+            print(f"  ✓ Driver created successfully")
+            return driver
+        except Exception as e:
+            last_error = e
+            print(f"  ✗ Method {i} failed: {str(e)[:100]}")
+            continue
+    
+    # If all methods failed, provide helpful error message
+    error_msg = f"Failed to create Selenium driver after trying {len(methods)} methods.\n"
+    error_msg += f"Last error: {last_error}\n\n"
+    error_msg += "Possible solutions:\n"
+    error_msg += "1. Make sure Chrome browser is installed\n"
+    error_msg += "2. Try installing ChromeDriver manually:\n"
+    error_msg += "   - Download from https://chromedriver.chromium.org/\n"
+    error_msg += "   - Extract to a folder in your PATH\n"
+    error_msg += "3. Or disable Selenium: use_selenium=False\n"
+    
+    raise Exception(error_msg)
+
+
+def _create_driver_with_manager(options) -> webdriver.Chrome:
+    """Create driver using ChromeDriverManager"""
+    try:
+        # Try to clear cache first
+        import shutil
+        cache_dir = os.path.join(os.path.expanduser('~'), '.wdm')
+        if os.path.exists(cache_dir):
+            try:
+                # Only clear if it's causing issues
+                pass
+            except:
+                pass
+        
+        service = Service(ChromeDriverManager().install())
+        return webdriver.Chrome(service=service, options=options)
+    except Exception as e:
+        raise Exception(f"ChromeDriverManager failed: {e}")
+
+
+def _create_driver_from_path(options) -> webdriver.Chrome:
+    """Create driver using ChromeDriver from system PATH"""
+    import shutil
+    chromedriver_path = shutil.which('chromedriver')
+    if chromedriver_path:
+        service = Service(chromedriver_path)
+        return webdriver.Chrome(service=service, options=options)
+    else:
+        raise Exception("ChromeDriver not found in PATH")
 
 
 def exponential_backoff(attempt: int, base_delay: float = 1.0, 
@@ -109,9 +180,17 @@ def save_html_snapshot(html_content: str, filepath: str):
         html_content: HTML string
         filepath: Path to save file
     """
-    with open(filepath, 'w', encoding='utf-8') as f:
-        f.write(html_content)
-    print(f"Saved HTML snapshot to {filepath}")
+    from pathlib import Path
+    
+    try:
+        # Ensure directory exists
+        Path(filepath).parent.mkdir(parents=True, exist_ok=True)
+        
+        with open(filepath, 'w', encoding='utf-8') as f:
+            f.write(html_content)
+        print(f"Saved HTML snapshot to {filepath}")
+    except Exception as e:
+        print(f"Error saving HTML snapshot to {filepath}: {e}")
 
 
 def clean_text(text: str) -> str:
@@ -147,15 +226,28 @@ def normalize_rating(rating: float, source_scale: tuple = (1, 5),
         
     Returns:
         Normalized rating
+        
+    Raises:
+        ValueError: If scales are invalid
     """
-    source_min, source_max = source_scale
-    target_min, target_max = target_scale
-    
-    # Normalize to 0-1
-    normalized = (rating - source_min) / (source_max - source_min)
-    
-    # Scale to target
-    scaled = normalized * (target_max - target_min) + target_min
-    
-    return round(scaled, 2)
+    try:
+        source_min, source_max = source_scale
+        target_min, target_max = target_scale
+        
+        # Validate scales
+        if source_max <= source_min or target_max <= target_min:
+            raise ValueError("Invalid scale: max must be greater than min")
+        
+        # Clamp rating to source scale
+        rating = max(source_min, min(source_max, rating))
+        
+        # Normalize to 0-1
+        normalized = (rating - source_min) / (source_max - source_min)
+        
+        # Scale to target
+        scaled = normalized * (target_max - target_min) + target_min
+        
+        return round(scaled, 2)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"Error normalizing rating: {e}")
 

@@ -26,17 +26,19 @@ class ClearsuranceScraper(BaseScraper):
     BASE_URL = 'https://clearsurance.com'
     
     # Known company URL mappings (Clearsurance uses custom URL slugs)
+    # Updated with actual URLs from Clearsurance website
     COMPANY_URLS = {
         'lemonade': '/insurance-company/lemonade-insurance-company-5851ea2d0b01ce3345a66f23',
-        'root': '/insurance-company/root-insurance-company',
-        'metromile': '/insurance-company/metromile-insurance-company',
-        'hippo': '/insurance-company/hippo-insurance',
+        'root': '/insurance-reviews/root-insurance-59d3a6abd850aa5ef330e68f',  # Updated with actual URL
+        'metromile': '/insurance-company/metromile-58f0fb3814d666658ca3344d',  # Updated with actual URL
+        'hippo': '/insurance-reviews/hippo-insurance-594bc58254439f1a02cc8eeb',  # Updated with actual URL
         'progressive': '/insurance-company/progressive-insurance',
         'geico': '/insurance-company/geico-insurance',
         'state farm': '/insurance-company/state-farm-insurance',
         'allstate': '/insurance-company/allstate-insurance',
         'liberty mutual': '/insurance-company/liberty-mutual-insurance',
         'farmers insurance': '/insurance-company/farmers-insurance',
+        'next insurance': '/insurance-company/next-insurance',  # Added
     }
     
     def __init__(self, config: dict, use_selenium: bool = True):
@@ -122,11 +124,16 @@ class ClearsuranceScraper(BaseScraper):
     
     def _scrape_with_selenium(self, url: str, company: str, 
                              max_reviews: int, claim_only: bool) -> List[ReviewData]:
-        """Scrape using Selenium for dynamic content"""
+        """Scrape using Selenium for dynamic content, fallback to requests if fails"""
         try:
             # Create Selenium driver
             print("  Initializing Selenium driver...")
-            self.driver = create_selenium_driver(headless=True)
+            try:
+                self.driver = create_selenium_driver(headless=True)
+            except Exception as e:
+                print(f"  ⚠ Selenium driver creation failed: {e}")
+                print(f"  ↳ Falling back to requests (static HTML only)...")
+                return self._scrape_with_requests(url, company, max_reviews, claim_only)
             self.driver.get(url)
             
             # Wait for page to load
@@ -218,7 +225,10 @@ class ClearsuranceScraper(BaseScraper):
                 except:
                     pass
                 self.driver = None
-            return []
+            
+            # Fallback to requests if Selenium fails
+            print(f"  ↳ Falling back to requests (static HTML only)...")
+            return self._scrape_with_requests(url, company, max_reviews, claim_only)
     
     def _scrape_with_requests(self, url: str, company: str,
                               max_reviews: int, claim_only: bool) -> List[ReviewData]:
@@ -347,10 +357,17 @@ class ClearsuranceScraper(BaseScraper):
                 paragraphs = [p.strip() for p in all_text.split('\n') if len(p.strip()) > 20]
                 if paragraphs:
                     # Get the longest paragraph as likely review text
-                    text_elem = type('obj', (object,), {'get_text': lambda: max(paragraphs, key=len)})()
+                    review_text = max(paragraphs, key=len)
+                    text_elem = None  # Already extracted, no need for text_elem
+                else:
+                    text_elem = None
             
             if text_elem:
-                review_text = text_elem.get_text(strip=True) if hasattr(text_elem, 'get_text') else str(text_elem)
+                # text_elem is a BeautifulSoup element, use get_text method
+                review_text = text_elem.get_text(separator=' ', strip=True)
+            elif not review_text:
+                # If we still don't have text, try getting all text from element
+                review_text = element.get_text(separator=' ', strip=True)
             
             if not review_text or len(review_text) < 20:
                 return None
@@ -402,7 +419,7 @@ class ClearsuranceScraper(BaseScraper):
 
 
 def main():
-    """Test the scraper"""
+    """Test the scraper - Collects data for all target tech companies"""
     import yaml
     from pathlib import Path
     
@@ -411,33 +428,72 @@ def main():
     with open(config_path, 'r', encoding='utf-8') as f:
         config = yaml.safe_load(f)
     
-    # Test scraper
+    # Get target tech companies from config
+    tech_companies = config.get('scraping', {}).get('target_companies', {}).get('tech_driven', [])
+    
+    print("\n" + "="*70)
+    print("Clearsurance Scraper - Tech Companies Collection")
+    print("="*70)
+    print(f"Target companies: {', '.join(tech_companies)}")
+    print(f"\nNote: If Selenium fails, will automatically fallback to requests")
+    print("="*70)
+    
+    # Create scraper
     scraper = ClearsuranceScraper(config)
     
-    # Test with Lemonade (known to have many reviews)
-    print("\n" + "="*60)
-    print("Testing Clearsurance Scraper")
-    print("="*60)
+    all_reviews = []
     
-    reviews = scraper.scrape('Lemonade', max_reviews=50, claim_only=True)
+    # Collect data for each company
+    for company in tech_companies:
+        print(f"\n{'='*70}")
+        print(f"Collecting data for: {company}")
+        print(f"{'='*70}")
+        
+        try:
+            reviews = scraper.scrape(company, max_reviews=200, claim_only=True)
+            all_reviews.extend(reviews)
+            print(f"  ✓ Collected {len(reviews)} reviews for {company}")
+        except Exception as e:
+            print(f"  ✗ Error collecting {company}: {e}")
     
-    print(f"\n{'='*60}")
-    print("RESULTS")
-    print("="*60)
-    print(f"Total reviews collected: {len(reviews)}")
+    # Summary
+    print(f"\n{'='*70}")
+    print("COLLECTION SUMMARY")
+    print("="*70)
+    print(f"Total reviews collected: {len(all_reviews)}")
     
-    if reviews:
+    if all_reviews:
+        # Group by company
+        from collections import Counter
+        company_counts = Counter(r.company for r in all_reviews)
+        print("\nBy company:")
+        for company, count in company_counts.most_common():
+            print(f"  {company}: {count} reviews")
+        
+        # Show sample review
         print(f"\nSample review:")
-        print(f"  Company: {reviews[0].company}")
-        print(f"  Rating: {reviews[0].rating}")
-        print(f"  Date: {reviews[0].date}")
-        print(f"  Tech mentioned: {reviews[0].tech_mentioned}")
-        print(f"  Claim related: {reviews[0].claim_related}")
-        print(f"  Text preview: {reviews[0].review_text[:200]}...")
+        sample = all_reviews[0]
+        print(f"  Company: {sample.company}")
+        print(f"  Rating: {sample.rating}")
+        print(f"  Date: {sample.date}")
+        print(f"  Tech mentioned: {sample.tech_mentioned}")
+        print(f"  Claim related: {sample.claim_related}")
+        print(f"  Text preview: {sample.review_text[:200]}...")
+        
+        # Save results
+        import pandas as pd
+        from datetime import datetime
+        output_dir = Path(config['storage']['raw_data_path'])
+        output_dir.mkdir(parents=True, exist_ok=True)
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        output_file = output_dir / f'clearsurance_tech_companies_{timestamp}.csv'
+        df = pd.DataFrame([r.to_dict() for r in all_reviews])
+        df.to_csv(output_file, index=False, encoding='utf-8')
+        print(f"\n✓ Saved to: {output_file}")
     
     # Get statistics
     stats = scraper.get_statistics()
-    print("\nStatistics:")
+    print("\nOverall Statistics:")
     for key, value in stats.items():
         print(f"  {key}: {value}")
 

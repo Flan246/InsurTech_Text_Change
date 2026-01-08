@@ -4,6 +4,7 @@ import yaml
 import pandas as pd
 from pathlib import Path
 import sys
+import glob
 
 sys.path.append('src')
 
@@ -22,12 +23,54 @@ def load_config(config_path: str = 'config.yaml') -> dict:
         return yaml.safe_load(f)
 
 
+def load_data_files(data_path: str) -> pd.DataFrame:
+    """
+    Load data from CSV file(s), supporting wildcard patterns
+    
+    Args:
+        data_path: Path to CSV file or wildcard pattern (e.g., 'data/raw/*.csv')
+        
+    Returns:
+        Combined DataFrame from all matching files
+    """
+    # Use glob to handle wildcard patterns (works on all platforms)
+    matching_files = glob.glob(data_path)
+    
+    if not matching_files:
+        # If no matches, try treating it as a literal path
+        if Path(data_path).exists():
+            matching_files = [data_path]
+        else:
+            raise FileNotFoundError(
+                f"No files found matching pattern: {data_path}\n"
+                f"Please check the path and try again."
+            )
+    
+    print(f"  Found {len(matching_files)} file(s) matching pattern")
+    
+    # Load and combine all matching files
+    dfs = []
+    for file_path in sorted(matching_files):
+        print(f"    Loading: {file_path}")
+        df = pd.read_csv(file_path)
+        dfs.append(df)
+        print(f"      ✓ Loaded {len(df)} reviews")
+    
+    # Combine all dataframes
+    if len(dfs) > 1:
+        combined_df = pd.concat(dfs, ignore_index=True)
+        print(f"  ✓ Combined {len(dfs)} files into {len(combined_df)} total reviews")
+        return combined_df
+    else:
+        return dfs[0]
+
+
 def main(data_file: str, config_path: str = 'config.yaml'):
     """
     Run complete analysis pipeline
     
     Args:
-        data_file: Path to input CSV file
+        data_file: Path to input CSV file or wildcard pattern (e.g., 'data/raw/*.csv')
         config_path: Path to configuration file
     """
     print("="*80)
@@ -39,8 +82,8 @@ def main(data_file: str, config_path: str = 'config.yaml'):
     
     # 1. Load Data
     print("\n[1/8] Loading data...")
-    df = pd.read_csv(data_file)
-    print(f"  ✓ Loaded {len(df)} reviews")
+    df = load_data_files(data_file)
+    print(f"  ✓ Total loaded: {len(df)} reviews")
     
     # 2. Text Preprocessing
     print("\n[2/8] Text preprocessing...")

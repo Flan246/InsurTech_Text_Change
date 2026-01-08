@@ -107,6 +107,16 @@ class TrustpilotScraper(BaseScraper):
                     print(f"  DEBUG: Page URL: {page_url}")
                     print(f"  DEBUG: Response status: {response.status_code}")
                     print(f"  DEBUG: Response length: {len(response.content)} bytes")
+                    
+                    # Try to find any potential review-related elements
+                    all_articles = soup.find_all('article')
+                    all_divs_with_id = soup.find_all('div', id=True)
+                    print(f"  DEBUG: Found {len(all_articles)} article elements")
+                    print(f"  DEBUG: Found {len(all_divs_with_id)} divs with IDs")
+                    
+                    # Check if page might be JavaScript-rendered
+                    if 'loading' in soup.get_text().lower() or len(soup.find_all('script')) > 10:
+                        print(f"  DEBUG: Page appears to use JavaScript. May need Selenium for dynamic content.")
                 
                 if not review_cards:
                     print(f"  No more reviews found on page {page}")
@@ -295,9 +305,23 @@ class TrustpilotScraper(BaseScraper):
 if __name__ == "__main__":
     # Test scraper
     import yaml
+    from pathlib import Path
     
-    with open('config.yaml', 'r') as f:
-        config = yaml.safe_load(f)
+    # Find config.yaml in project root (works when run as module or script)
+    project_root = Path(__file__).parent.parent.parent
+    config_path = project_root / 'config.yaml'
+    
+    if not config_path.exists():
+        # Fallback to current directory
+        config_path = Path('config.yaml')
+    
+    try:
+        with open(config_path, 'r', encoding='utf-8') as f:
+            config = yaml.safe_load(f)
+    except FileNotFoundError:
+        print(f"Error: config.yaml not found at {config_path}")
+        print("Please ensure config.yaml exists in the project root directory.")
+        exit(1)
     
     scraper = TrustpilotScraper(config)
     reviews = scraper.scrape('lemonade', max_reviews=10)

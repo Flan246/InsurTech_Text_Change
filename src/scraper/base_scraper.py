@@ -119,10 +119,24 @@ class BaseScraper:
         time.sleep(self.delay + jitter)
     
     def generate_review_id(self, source: str, company: str, index: int) -> str:
-        """Generate unique review ID"""
+        """
+        Generate unique review ID
+        
+        Args:
+            source: Source name (e.g., 'trustpilot', 'reddit')
+            company: Company name
+            index: Unique index number
+            
+        Returns:
+            Formatted review ID string
+        """
         source_prefix = source[:3].upper()
         timestamp = datetime.now().strftime('%Y%m%d')
-        return f"{source_prefix}_{company}_{timestamp}_{index:04d}"
+        # Clean company name for use in ID
+        company_clean = re.sub(r'[^a-zA-Z0-9]', '', company.lower())[:20]
+        # Ensure index is non-negative
+        index = max(0, int(index)) if isinstance(index, (int, float)) else 0
+        return f"{source_prefix}_{company_clean}_{timestamp}_{index:04d}"
     
     def scrape(self, company: str, max_reviews: int = 100) -> List[ReviewData]:
         """
@@ -145,14 +159,22 @@ class BaseScraper:
             filepath: Path to save CSV file
         """
         import pandas as pd
+        from pathlib import Path
         
         if not self.reviews:
             print("No reviews to save")
             return
         
-        df = pd.DataFrame([review.to_dict() for review in self.reviews])
-        df.to_csv(filepath, index=False, encoding='utf-8')
-        print(f"Saved {len(self.reviews)} reviews to {filepath}")
+        # Ensure directory exists
+        Path(filepath).parent.mkdir(parents=True, exist_ok=True)
+        
+        try:
+            df = pd.DataFrame([review.to_dict() for review in self.reviews])
+            df.to_csv(filepath, index=False, encoding='utf-8')
+            print(f"Saved {len(self.reviews)} reviews to {filepath}")
+        except Exception as e:
+            print(f"Error saving reviews to {filepath}: {e}")
+            raise
     
     def filter_claim_related(self) -> List[ReviewData]:
         """Filter only claim-related reviews"""

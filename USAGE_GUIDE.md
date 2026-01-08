@@ -41,8 +41,14 @@ python -m src.scraper.run_scrapers --max-per-company 200 --output data/raw
 ### 4. Run Complete Analysis
 
 ```bash
-# Run full analysis pipeline
+# Run full analysis pipeline (supports wildcard patterns)
+# On Windows, Linux, and macOS - the script handles wildcards automatically
 python run_analysis.py --data data/raw/insurance_reviews_*.csv
+
+# Or specify exact file path
+python run_analysis.py --data data/raw/insurance_reviews_20260107_220203.csv
+
+# The script will automatically combine multiple CSV files if pattern matches multiple files
 ```
 
 **This will:**

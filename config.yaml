@@ -7,14 +7,20 @@ scraping:
       - Lemonade
       - Root
       - Metromile
+      - Hippo
+      - Next Insurance
+      - Sure
     traditional_hybrid:
       - Progressive
       - Geico
       - State Farm
       - Allstate
+      - Liberty Mutual
+      - Farmers Insurance
   
   sources:
     - trustpilot
+    - clearsurance     # High-quality insurance reviews with claim focus
     - policygenius
     - consumeraffairs
     - reddit
@@ -30,6 +36,9 @@ scraping:
       - filed
       - reimbursement
       - dispute
+      - claims process
+      - filed a claim
+      - claim experience
     
     tech_related:
       - AI
@@ -41,6 +50,11 @@ scraping:
       - online
       - photo claim
       - artificial intelligence
+      - chatbot
+      - instant settlement
+      - photo estimate
+      - mobile app
+      - AI claims
   
   # Rate limiting
   delay_between_requests: 2  # seconds
@@ -103,7 +117,7 @@ analysis:
 
 # Visualization
 visualization:
-  style: seaborn
+  style: whitegrid  # seaborn style: white, dark, whitegrid, darkgrid, ticks
   color_palette: Set2
   figure_dpi: 300
   save_format: png

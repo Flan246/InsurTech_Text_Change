@@ -7,14 +7,23 @@ from datetime import datetime
 from typing import List
 
 from .trustpilot_scraper import TrustpilotScraper
+from .clearsurance_scraper import ClearsuranceScraper
 from .reddit_scraper import RedditScraper
 from .base_scraper import ReviewData
 
 
 def load_config(config_path: str = 'config.yaml') -> dict:
     """Load configuration file"""
-    with open(config_path, 'r', encoding='utf-8') as f:
-        return yaml.safe_load(f)
+    try:
+        with open(config_path, 'r', encoding='utf-8') as f:
+            config = yaml.safe_load(f)
+        if not config:
+            raise ValueError(f"Configuration file {config_path} is empty or invalid")
+        return config
+    except FileNotFoundError:
+        raise FileNotFoundError(f"Configuration file not found: {config_path}")
+    except yaml.YAMLError as e:
+        raise ValueError(f"Error parsing YAML configuration: {e}")
 
 
 def run_all_scrapers(config: dict, max_per_company: int = 200,
@@ -44,9 +53,10 @@ def run_all_scrapers(config: dict, max_per_company: int = 200,
     print(f"{'='*60}\n")
     
     # 1. Trustpilot Scraper
-    print("\n[1/2] Trustpilot Scraper")
+    print("\n[1/3] Trustpilot Scraper")
     print("-" * 60)
     trustpilot = TrustpilotScraper(config)
+    trustpilot_errors = []
     
     for company in companies:
         print(f"\nScraping {company}...")
@@ -54,23 +64,77 @@ def run_all_scrapers(config: dict, max_per_company: int = 200,
             reviews = trustpilot.scrape(company, max_reviews=max_per_company, 
                                        claim_only=True)
             all_reviews.extend(reviews)
-            print(f"  ✓ Collected {len(reviews)} claim-related reviews")
+            if reviews:
+                print(f"  ✓ Collected {len(reviews)} claim-related reviews")
+            else:
+                print(f"  ⚠ No reviews collected for {company}")
+        except KeyboardInterrupt:
+            print(f"\n  ⚠ Interrupted by user")
+            raise
         except Exception as e:
-            print(f"  ✗ Error: {e}")
+            error_msg = f"Error scraping {company}: {e}"
+            print(f"  ✗ {error_msg}")
+            trustpilot_errors.append(error_msg)
+            import traceback
+            if config.get('scraping', {}).get('debug', False):
+                traceback.print_exc()
     
     print(f"\nTrustpilot total: {len(trustpilot.reviews)} reviews")
+    if trustpilot_errors:
+        print(f"Trustpilot errors: {len(trustpilot_errors)}")
     
-    # 2. Reddit Scraper
-    print("\n[2/2] Reddit Scraper")
+    # 2. Clearsurance Scraper (High-quality insurance-specific reviews)
+    print("\n[2/3] Clearsurance Scraper")
+    print("-" * 60)
+    clearsurance = ClearsuranceScraper(config)
+    clearsurance_errors = []
+    
+    for company in companies:
+        print(f"\nScraping {company}...")
+        try:
+            reviews = clearsurance.scrape(company, max_reviews=max_per_company, 
+                                         claim_only=True)
+            all_reviews.extend(reviews)
+            if reviews:
+                print(f"  ✓ Collected {len(reviews)} claim-related reviews")
+            else:
+                print(f"  ⚠ No reviews collected for {company}")
+        except KeyboardInterrupt:
+            print(f"\n  ⚠ Interrupted by user")
+            raise
+        except Exception as e:
+            error_msg = f"Error scraping {company}: {e}"
+            print(f"  ✗ {error_msg}")
+            clearsurance_errors.append(error_msg)
+            import traceback
+            if config.get('scraping', {}).get('debug', False):
+                traceback.print_exc()
+    
+    print(f"\nClearsurance total: {len(clearsurance.reviews)} reviews")
+    if clearsurance_errors:
+        print(f"Clearsurance errors: {len(clearsurance_errors)}")
+    
+    # 3. Reddit Scraper
+    print("\n[3/3] Reddit Scraper")
     print("-" * 60)
     reddit = RedditScraper(config)
     
     try:
         reviews = reddit.scrape(max_reviews=max_per_source, claim_only=True)
         all_reviews.extend(reviews)
-        print(f"  ✓ Collected {len(reviews)} claim-related posts")
+        if reviews:
+            print(f"  ✓ Collected {len(reviews)} claim-related posts")
+        else:
+            print(f"  ⚠ No posts collected from Reddit")
+    except KeyboardInterrupt:
+        print(f"\n  ⚠ Interrupted by user")
+        raise
     except Exception as e:
-        print(f"  ✗ Error: {e}")
+        error_msg = f"Error scraping Reddit: {e}"
+        print(f"  ✗ {error_msg}")
+        import traceback
+        if config.get('scraping', {}).get('debug', False):
+            traceback.print_exc()
     
     print(f"\n{'='*60}")
     print(f"Total reviews collected: {len(all_reviews)}")
