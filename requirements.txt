@@ -1,0 +1,50 @@
+# Data Collection
+requests==2.31.0
+beautifulsoup4==4.12.2
+soupsieve>=2.5
+selenium==4.15.2
+webdriver-manager==4.0.1
+
+# Data Processing
+pandas>=2.2.0,<3.0.0
+numpy>=1.26.0
+openpyxl==3.1.2
+pytz>=2023.3
+python-dateutil>=2.8.2
+
+# Text Processing & NLP
+nltk==3.8.1
+spacy>=3.8.1,<3.9
+textblob==0.17.1
+vaderSentiment==3.3.2
+transformers==4.35.2
+torch>=2.2.0,<2.3.0
+
+# Topic Modeling & ML
+gensim>=4.3.2,<5.0.0
+scikit-learn>=1.3.2,<2.0.0
+scipy>=1.11.4,<2.0.0
+
+# Visualization
+matplotlib==3.8.2
+seaborn==0.13.0
+wordcloud==1.9.3
+plotly==5.18.0
+kaleido>=0.2.1
+pillow>=8.0
+contourpy>=1.0.1
+cycler>=0.10
+fonttools>=4.22.0
+kiwisolver>=1.3.1
+pyparsing>=2.3.1
+
+# Configuration & Utilities
+pyyaml==6.0.1
+python-dotenv==1.0.0
+tqdm==4.66.1
+python-docx==1.1.0
+
+# Jupyter
+jupyter==1.0.0
+ipykernel==6.27.1
+

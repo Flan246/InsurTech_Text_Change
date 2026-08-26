@@ -1,0 +1,29 @@
+DATA COLLECTION SUMMARY
+============================================================
+
+Total reviews: 1527
+Date range: 2014-12-23 to 2026-01-08
+
+By source:
+source
+trustpilot      1133
+clearsurance     200
+reddit           194
+
+By company:
+company
+Lemonade             400
+Progressive          200
+State Farm           200
+Allstate             200
+General              194
+Geico                189
+Root                  47
+Next Insurance        41
+Liberty Mutual        39
+Metromile             14
+Farmers Insurance      2
+Hippo                  1
+
+Claim-related: 1527 (100.0%)
+Tech-mentioned: 1468 (96.1%)

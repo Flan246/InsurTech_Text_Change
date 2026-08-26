@@ -1,0 +1,24 @@
+DATA COLLECTION SUMMARY
+============================================================
+
+Total reviews: 1664
+Date range: 2014-12-23 to 2026-01-07
+
+By source:
+source
+trustpilot    1470
+reddit         194
+
+By company:
+company
+Lemonade       391
+State Farm     377
+Allstate       238
+Progressive    214
+General        194
+Geico          189
+Root            47
+Metromile       14
+
+Claim-related: 1664 (100.0%)
+Tech-mentioned: 1591 (95.6%)
